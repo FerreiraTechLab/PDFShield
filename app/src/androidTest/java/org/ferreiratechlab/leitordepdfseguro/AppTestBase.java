@@ -3,6 +3,7 @@ package org.ferreiratechlab.leitordepdfseguro;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
+import android.app.job.JobScheduler;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
@@ -52,6 +53,8 @@ public abstract class AppTestBase {
         assumeTrue("Apaga os dados do app: só roda em emulador",
                 Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish"));
         prefs.edit().clear().commit();
+        context.getSharedPreferences("Settings", Context.MODE_PRIVATE).edit().clear().commit();
+        ((JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancelAll();
         db.clearAllTables();
         SessionKeyHolder.clear();
         deleteFiles(vaultDir);

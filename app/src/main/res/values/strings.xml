@@ -113,7 +113,23 @@
     <string name="add_text_hint">Type or paste a text/link</string>
     <string name="menu_copy">Copy</string>
     <string name="menu_edit">Edit</string>
-    <string name="text_copied">Copied to clipboard</string>
+    <string name="copied_will_clear">Copied. The clipboard will be cleared in %1$s.</string>
+    <string name="copied_wont_clear">Copied. Automatic clearing is off.</string>
+    <string name="clear_now">Clear now</string>
+    <string name="clipboard_cleared">Clipboard cleared</string>
+    <string name="nav_clipboard_clear">Automatic clearing</string>
+    <string name="clipboard_clear_dialog_title">Clear copied text after</string>
+    <string name="clipboard_clear_disabled">Off</string>
+    <string name="clipboard_clear_enabled_msg">Copied text will be cleared after %1$s</string>
+    <string name="clipboard_clear_disabled_msg">Clearing is off. Copied text will remain available to paste in other apps.</string>
+    <plurals name="seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
     <string name="text_saved">Text saved</string>
     <string name="text_deleted">Text deleted</string>
     <string name="clipboard_save_title">Save from clipboard?</string>

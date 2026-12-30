@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes do PDF Shield serão documentadas neste arquivo.
 
+## [1.7.0] - 2026-12-30
+
+### Novidades
+- Limpeza automática configurável: no menu da Área Salva, escolha em quanto tempo o texto copiado é apagado (de 15 segundos a 5 minutos) ou desative a limpeza. O padrão continua sendo 45 segundos.
+- Ao copiar um texto, o app avisa em quanto tempo a área de transferência será limpa e oferece o botão "Limpar agora".
+
+### Observações
+- O Android pode levar até 5 segundos a mais do que o tempo escolhido para fazer a limpeza.
+
 ## [1.6.3] - 2026-12-30
 
 ### Segurança

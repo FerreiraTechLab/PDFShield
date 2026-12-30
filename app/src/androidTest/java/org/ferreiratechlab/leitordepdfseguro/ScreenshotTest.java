@@ -121,6 +121,16 @@ public class ScreenshotTest extends AppTestBase {
         waitFor(context.getString(R.string.duplicate_rename));
         capture("11-nome-repetido");
         tap(context.getString(R.string.duplicate_skip));
+
+        open(TextsActivity.class);
+        tap("Lista de compras: café, pão, leite");
+        waitFor(context.getString(R.string.clear_now));
+        capture("12-aviso-de-limpeza");
+        tap(context.getString(R.string.clear_now));
+        tap(context.getString(R.string.navigation_drawer_open));
+        tap(context.getString(R.string.nav_clipboard_clear));
+        waitFor(context.getString(R.string.clipboard_clear_dialog_title));
+        capture("13-tempo-de-limpeza");
         open(HomeActivity.class);
     }
 

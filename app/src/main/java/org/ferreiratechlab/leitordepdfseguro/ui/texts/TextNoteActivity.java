@@ -18,7 +18,6 @@ import org.ferreiratechlab.leitordepdfseguro.data.db.AppDatabase;
 import org.ferreiratechlab.leitordepdfseguro.data.model.SavedText;
 import org.ferreiratechlab.leitordepdfseguro.ui.auth.ReAuthHelper;
 import org.ferreiratechlab.leitordepdfseguro.utils.AppExecutors;
-import org.ferreiratechlab.leitordepdfseguro.utils.ClipboardCleaner;
 import org.ferreiratechlab.leitordepdfseguro.utils.LoggingUtils;
 
 import java.util.concurrent.Executor;
@@ -121,7 +120,6 @@ public class TextNoteActivity extends AppCompatActivity {
         String content = noteEditText.getText().toString();
         if (content.isEmpty()) return;
 
-        ClipboardCleaner.copySensitive(this, content);
-        Toast.makeText(this, R.string.text_copied, Toast.LENGTH_SHORT).show();
+        ClipboardUi.copyWithNotice(noteEditText, null, content);
     }
 }

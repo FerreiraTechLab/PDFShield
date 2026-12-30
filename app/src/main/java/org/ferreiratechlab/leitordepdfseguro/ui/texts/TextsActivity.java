@@ -165,6 +165,9 @@ public class TextsActivity extends AppCompatActivity {
             } else if (id == R.id.nav_check_clipboard) {
                 checkClipboardForNewText();
                 return true;
+            } else if (id == R.id.nav_clipboard_clear) {
+                ClipboardUi.showDelayDialog(this);
+                return true;
             } else if (id == R.id.nav_exit) {
                 finishAffinity();
                 return true;
@@ -265,8 +268,8 @@ public class TextsActivity extends AppCompatActivity {
     }
 
     private void copyToClipboard(TextsAdapter.TextEntry entry) {
-        ClipboardCleaner.copySensitive(this, entry.content);
-        Toast.makeText(this, R.string.text_copied, Toast.LENGTH_SHORT).show();
+        View fab = findViewById(R.id.add_text_fab);
+        ClipboardUi.copyWithNotice(fab, fab, entry.content);
     }
 
     private void confirmDeleteText(TextsAdapter.TextEntry entry) {

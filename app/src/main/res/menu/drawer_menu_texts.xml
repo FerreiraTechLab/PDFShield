@@ -13,6 +13,11 @@
             android:title="@string/nav_check_clipboard" />
 
         <item
+            android:id="@+id/nav_clipboard_clear"
+            android:icon="@drawable/ic_timer"
+            android:title="@string/nav_clipboard_clear" />
+
+        <item
             android:id="@+id/nav_import_texts"
             android:icon="@drawable/ic_backup"
             android:title="@string/nav_import_texts" />

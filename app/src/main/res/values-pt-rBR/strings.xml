@@ -113,7 +113,23 @@
     <string name="add_text_hint">Digite ou cole um texto/link</string>
     <string name="menu_copy">Copiar</string>
     <string name="menu_edit">Editar</string>
-    <string name="text_copied">Copiado para a área de transferência</string>
+    <string name="copied_will_clear">Copiado. A área de transferência será limpa em %1$s.</string>
+    <string name="copied_wont_clear">Copiado. A limpeza automática está desativada.</string>
+    <string name="clear_now">Limpar agora</string>
+    <string name="clipboard_cleared">Área de transferência limpa</string>
+    <string name="nav_clipboard_clear">Limpeza automática</string>
+    <string name="clipboard_clear_dialog_title">Limpar o texto copiado após</string>
+    <string name="clipboard_clear_disabled">Desativada</string>
+    <string name="clipboard_clear_enabled_msg">O texto copiado será limpo após %1$s</string>
+    <string name="clipboard_clear_disabled_msg">Limpeza desativada. O texto copiado continuará disponível para colar em outros apps.</string>
+    <plurals name="seconds">
+        <item quantity="one">%d segundo</item>
+        <item quantity="other">%d segundos</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
     <string name="text_saved">Texto salvo</string>
     <string name="text_deleted">Texto excluído</string>
     <string name="clipboard_save_title">Salvar da área de transferência?</string>
