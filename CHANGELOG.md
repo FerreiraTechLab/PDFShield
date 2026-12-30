@@ -2,6 +2,43 @@
 
 Todas as mudanças relevantes do PDF Shield serão documentadas neste arquivo.
 
+## [1.6.2] - 2026-12-30
+
+### Melhorias
+- Ao importar um PDF com um nome que já existe no cofre, ou dois com o mesmo nome de uma só vez, o app agora pergunta o que fazer: renomear (por exemplo, para "arquivo (2).pdf"), substituir ou pular.
+- Ao pular, o arquivo original não é apagado.
+- O app avisa quando nenhum PDF foi importado.
+
+## [1.6.1] - 2026-12-30
+
+### Destaques
+- Corrigida uma falha que podia causar a perda de um PDF durante a importação.
+- Bloqueio por tentativas de PIN agora vale em todo o aplicativo.
+- Novo ícone.
+
+### Segurança
+- O bloqueio temporário após 5 PINs incorretos passa a valer também ao ativar a biometria e ao confirmar ações protegidas, como excluir e fazer backup. O tempo restante é exibido na tela.
+- O nome original dos PDFs não fica mais salvo em texto puro no banco de dados. Os nomes gravados por versões anteriores são apagados na atualização.
+- As cópias temporárias sem criptografia são apagadas também quando a importação é cancelada ou falha.
+
+### Correção de bugs
+- Importar de uma só vez dois PDFs com o mesmo nome podia apagar um deles definitivamente. Agora os dois são mantidos, e o segundo recebe o nome "arquivo (2).pdf".
+- Se o app fosse encerrado durante a migração de PDFs de versões antigas, um arquivo podia ficar inacessível. Agora a migração continua de onde parou.
+- Os botões de apagar dígito e de biometria estavam invisíveis no teclado do PIN.
+- O menu lateral mostrava a versão errada do aplicativo.
+
+### Interface
+- Novo ícone: um escudo com um documento e um cadeado, com suporte aos ícones temáticos do Android 13 ou superior.
+
+### Qualidade e manutenção
+- Novos testes automáticos para importação, bloqueio do PIN e migração de dados.
+- Corrigidos os testes antigos que falhavam.
+- Capturas de tela do aplicativo adicionadas em `docs/screenshots`.
+- Adicionado `.gitignore`, e arquivos gerados localmente removidos do repositório.
+
+### Observações
+- Instale por cima da versão atual, sem desinstalar. Desinstalar o app apaga os PDFs e as notas guardados nele.
+
 ## [1.5] - Estavel
 
 ### Destaques
