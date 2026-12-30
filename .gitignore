@@ -1,0 +1,37 @@
+# Gradle e saídas de build
+.gradle/
+build/
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Configuração desta máquina (caminho do SDK)
+local.properties
+
+# Chaves de assinatura e senhas: nunca versionar
+*.jks
+*.keystore
+*.p12
+*.pepk
+keystore.properties
+signing.properties
+
+# Android Studio: estado local
+*.iml
+.idea/workspace.xml
+.idea/caches/
+.idea/libraries/
+.idea/deploymentTargetSelector.xml
+.idea/deviceManager.xml
+
+# Kotlin
+.kotlin/
+
+# Diagnósticos
+*.hprof
+*.log
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+*~
