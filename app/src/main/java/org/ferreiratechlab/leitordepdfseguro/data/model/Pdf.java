@@ -9,6 +9,10 @@ public class Pdf {
     @PrimaryKey(autoGenerate = true)
     public int id;
 
+    /**
+     * Coluna sem uso, mantida só para não recriar a tabela. Guardava o nome original em texto
+     * puro; Migration_4_5 a limpa e nada mais deve gravar nela — o nome fica em title, cifrado.
+     */
     @ColumnInfo(name = "filename")
     private String filename;
 
@@ -45,7 +49,6 @@ public class Pdf {
     public Pdf(String uri, String title) {
         this.uri = uri;
         this.title = title;
-        this.filename=title;
     }
 
 

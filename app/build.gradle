@@ -32,6 +32,8 @@ android {
         targetSdk 33
         versionCode 11
         versionName "1.6.0"
+        // Exibida no menu lateral; acompanha o versionName automaticamente.
+        resValue "string", "version_name", versionName
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -60,6 +62,10 @@ android {
             minifyEnabled false
             debuggable true
         }
+    }
+    testOptions {
+        // Sem isto o Robolectric pula os testes em vez de executá-los.
+        unitTests.includeAndroidResources = true
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8

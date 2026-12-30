@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat;
 import org.ferreiratechlab.leitordepdfseguro.R;
 import org.ferreiratechlab.leitordepdfseguro.ui.auth.PinEntryActivity;
 import org.ferreiratechlab.leitordepdfseguro.ui.auth.PinSetupActivity;
+import org.ferreiratechlab.leitordepdfseguro.ui.auth.ReAuthHelper;
 import org.ferreiratechlab.leitordepdfseguro.utils.KeyManagerUtils;
 import org.ferreiratechlab.leitordepdfseguro.utils.LoggingUtils;
 import org.ferreiratechlab.leitordepdfseguro.utils.PinSecurityUtils;
@@ -210,11 +211,11 @@ public class WelcomeActivity extends AppCompatActivity {
                     }
                     if (inputPin.size() == 6) {
                         String enteredPin = String.join("", inputPin);
-                        if (PinSecurityUtils.verifyAndMigratePin(prefs, enteredPin)) {
+                        if (PinSecurityUtils.verifyPinWithLockout(prefs, enteredPin)) {
                             dialog.dismiss();
                             onSuccess.onVerified(enteredPin);
                         } else {
-                            Toast.makeText(this, R.string.invalid_pin, Toast.LENGTH_SHORT).show();
+                            ReAuthHelper.showPinRejected(this, prefs);
                             inputPin.clear();
                             for (int i = 0; i < 6; i++) {
                                 dots[i].setBackgroundResource(R.drawable.pin_dot_empty);

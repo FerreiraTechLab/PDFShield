@@ -25,7 +25,8 @@
     <string name="reader_title">Leitor de PDF</string>
     <string name="search_pdfs_hint">Buscar PDFs…</string>
     <string name="pdf_menu_options">Opções para %s</string>
-    <string name="app_version">Versão 1.5</string>
+    <string name="app_version">Versão %1$s</string>
+    <string name="delete_digit">Apagar dígito</string>
 
     <!-- Novas Strings para tarefas e diálogos -->
     <string name="encrypting_pdfs">Criptografando PDFs...</string>

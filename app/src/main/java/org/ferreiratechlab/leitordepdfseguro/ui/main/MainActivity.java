@@ -19,6 +19,7 @@ import android.text.TextWatcher;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -60,8 +61,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 
 public class MainActivity extends AppCompatActivity {
@@ -148,6 +151,8 @@ public class MainActivity extends AppCompatActivity {
         drawerLayout.addDrawerListener(toggle);
         toggle.syncState();
 
+        TextView versionText = navigationView.getHeaderView(0).findViewById(R.id.app_version_text);
+        versionText.setText(getString(R.string.app_version, getString(R.string.version_name)));
         navigationView.setNavigationItemSelectedListener(item -> {
             int id = item.getItemId();
             drawerLayout.closeDrawer(GravityCompat.START);
@@ -299,12 +304,16 @@ public class MainActivity extends AppCompatActivity {
 
     private void processSelectedUri(Uri uri, List<PdfEncryptionTask.EncryptionItem> list) {
         String filename = getFileNameFromUri(uri);
+        File temp = null;
         try {
-            File temp = new File(getCacheDir(), filename);
+            // Nome único: dois PDFs de pastas diferentes podem ter o mesmo nome, e um temporário
+            // compartilhado faria o segundo sobrescrever o primeiro antes da criptografia.
+            temp = File.createTempFile("import_", ".pdf", getCacheDir());
             copyContentUriToFile(uri, temp);
-            list.add(new PdfEncryptionTask.EncryptionItem(temp, uri));
+            list.add(new PdfEncryptionTask.EncryptionItem(temp, uri, filename));
         } catch (IOException e) {
             LoggingUtils.logErrorDebug("selectPdf", e);
+            EncryptionUtils.secureDelete(temp);
         }
     }
 
@@ -493,16 +502,31 @@ public class MainActivity extends AppCompatActivity {
             List<Pdf> legacy = db.pdfDao().getLegacyMetadataVersionPdfs();
             for (Pdf p : legacy) {
                 try {
-                    File file = new File(p.uri);
-                    File renamed = new File(file.getParentFile(), java.util.UUID.randomUUID() + ".enc");
-                    EncryptionUtils.replaceFileAtomically(file, renamed);
+                    p.uri = moveToOpaqueName(p).getAbsolutePath();
                     p.title = EncryptionUtils.encryptString(SessionKeyHolder.require(), p.title);
-                    p.uri = renamed.getAbsolutePath();
                     p.metadataVersion = 2;
                     db.pdfDao().update(p);
                 } catch (Exception e) { LoggingUtils.logErrorDebug("MetadataMigration", e); }
             }
         });
+    }
+
+    /**
+     * Renomeia o arquivo para um nome opaco derivado só do id da linha. Por ser sempre o mesmo
+     * nome, se o app morrer entre o rename e o update do banco a próxima execução encontra o
+     * arquivo já movido e apenas conclui a migração, em vez de deixá-lo órfão.
+     */
+    private static File moveToOpaqueName(Pdf pdf) throws IOException {
+        File current = new File(pdf.uri);
+        String opaqueName = UUID.nameUUIDFromBytes(("pdf:" + pdf.id).getBytes(StandardCharsets.UTF_8)) + ".enc";
+        File target = new File(current.getParentFile(), opaqueName);
+        if (!current.exists() && target.exists()) {
+            return target;
+        }
+        if (!current.renameTo(target)) {
+            throw new IOException("Falha ao renomear o arquivo criptografado.");
+        }
+        return target;
     }
 
     private void ensureReadPermission() {

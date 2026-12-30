@@ -126,6 +126,23 @@ public final class PinSecurityUtils {
         editor.apply();
     }
 
+    /**
+     * Verifica o PIN aplicando o bloqueio por tentativas: recusa sem verificar enquanto
+     * bloqueado, conta cada erro e zera a contagem no acerto. Todo diálogo que peça o PIN deve
+     * usar este método, e não {@link #verifyAndMigratePin}, para não virar um atalho de força bruta.
+     */
+    public static boolean verifyPinWithLockout(SharedPreferences prefs, String inputPin) {
+        if (isLockedOut(prefs)) {
+            return false;
+        }
+        if (verifyAndMigratePin(prefs, inputPin)) {
+            resetFailedAttempts(prefs);
+            return true;
+        }
+        registerFailedAttempt(prefs);
+        return false;
+    }
+
     public static void resetFailedAttempts(SharedPreferences prefs) {
         prefs.edit()
                 .remove(PREF_FAILED_ATTEMPTS)

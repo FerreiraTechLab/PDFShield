@@ -1,175 +1,122 @@
 package org.ferreiratechlab.leitordepdfseguro.utils;
 
+import android.content.Context;
 import android.content.SharedPreferences;
+
+import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.Before;
 import org.junit.Test;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.*;
-import static org.mockito.Mockito.*;
 
 /**
  * Testes unitários para PinSecurityUtils.
- * 
- * Valida:
- * - Hashing de PIN com PBKDF2-SHA256
- * - Verificação de PIN correto/incorreto
- * - Auto-migração de PIN plaintext para hash
- * - Geração de salt aleatório
+ *
+ * Usa Robolectric porque o código depende de android.util.Base64 e de um SharedPreferences que
+ * realmente guarde os valores: com mocks, o hash salvo nunca era relido na verificação.
  */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 33)
 public class PinSecurityUtilsTest {
 
-    @Mock
-    private SharedPreferences mockPrefs;
+    private static final String PIN = "123456";
 
-    @Mock
-    private SharedPreferences.Editor mockEditor;
+    private SharedPreferences prefs;
 
     @Before
     public void setUp() {
-        MockitoAnnotations.openMocks(this);
-        when(mockPrefs.edit()).thenReturn(mockEditor);
-        when(mockEditor.putString(anyString(), anyString())).thenReturn(mockEditor);
-        when(mockEditor.putInt(anyString(), anyInt())).thenReturn(mockEditor);
-        when(mockEditor.remove(anyString())).thenReturn(mockEditor);
+        Context context = ApplicationProvider.getApplicationContext();
+        prefs = context.getSharedPreferences("PinSecurityUtilsTest", Context.MODE_PRIVATE);
+        prefs.edit().clear().commit();
     }
 
-    /**
-     * Testa que savePin gera hash e salt aleatório a cada chamada.
-     */
     @Test
     public void testSavePinGeneratesHashAndSalt() {
-        String pin = "1234";
-        
-        // Chamar savePin
-        PinSecurityUtils.savePin(mockPrefs, pin);
-        
-        // Verificar que putString foi chamado para hash e salt
-        verify(mockEditor, atLeastOnce()).putString(eq("AppPinHash"), anyString());
-        verify(mockEditor, atLeastOnce()).putString(eq("AppPinSalt"), anyString());
-        
-        // Verificar que plaintext foi removido
-        verify(mockEditor).remove("AppPin");
-        
-        // Verificar que apply foi chamado
-        verify(mockEditor).apply();
+        PinSecurityUtils.savePin(prefs, PIN);
+        String firstHash = prefs.getString("AppPinHash", null);
+        String firstSalt = prefs.getString("AppPinSalt", null);
+        assertNotNull(firstHash);
+        assertNotNull(firstSalt);
+        assertFalse("PIN em texto puro não pode ser salvo", prefs.contains("AppPin"));
+
+        PinSecurityUtils.savePin(prefs, PIN);
+        assertNotEquals("Salt deve ser aleatório", firstSalt, prefs.getString("AppPinSalt", null));
+        assertNotEquals(firstHash, prefs.getString("AppPinHash", null));
     }
 
-    /**
-     * Testa que PIN correto passa na verificação (com mock).
-     */
     @Test
     public void testVerifyPinSucceedsWithHashedPin() {
-        String pin = "1234";
-        
-        // Mock: Configurar prefs para retornar um hash/salt válido
-        // Para um teste real, seria necessário capturar o hash salvo em savePin
-        String mockHash = "bXktaGFzaGVkLXBpbg=="; // Base64 mockado
-        String mockSalt = "bXktc2FsdA=="; // Base64 mockado
-        
-        when(mockPrefs.getString("AppPinHash", null)).thenReturn(mockHash);
-        when(mockPrefs.getString("AppPinSalt", null)).thenReturn(mockSalt);
-        when(mockPrefs.getString("AppPin", null)).thenReturn(null);
-        when(mockPrefs.getInt("AppPinIterations", 120000)).thenReturn(120000);
-        
-        // Verificar que método responde sem exception
-        assertNotNull("verifyAndMigratePin não deve lançar exception", 
-            PinSecurityUtils.verifyAndMigratePin(mockPrefs, pin));
+        PinSecurityUtils.savePin(prefs, PIN);
+
+        assertTrue(PinSecurityUtils.verifyAndMigratePin(prefs, PIN));
     }
 
-    /**
-     * Testa que hasConfiguredPin detecta PIN configurado.
-     */
-    @Test
-    public void testHasConfiguredPinDetectsModernHash() {
-        when(mockPrefs.getString("AppPinHash", null)).thenReturn("someHash");
-        when(mockPrefs.getString("AppPinSalt", null)).thenReturn("someSalt");
-        when(mockPrefs.getString("AppPin", null)).thenReturn(null);
-        
-        boolean configured = PinSecurityUtils.hasConfiguredPin(mockPrefs);
-        
-        assertTrue("hasConfiguredPin deve retornar true com hash moderno", configured);
-    }
-
-    /**
-     * Testa que hasConfiguredPin detecta PIN legacy (plaintext).
-     */
-    @Test
-    public void testHasConfiguredPinDetectsLegacyPlaintextPin() {
-        when(mockPrefs.getString("AppPinHash", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPinSalt", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPin", null)).thenReturn("1234");
-        
-        boolean configured = PinSecurityUtils.hasConfiguredPin(mockPrefs);
-        
-        assertTrue("hasConfiguredPin deve retornar true com PIN legacy", configured);
-    }
-
-    /**
-     * Testa que hasConfiguredPin retorna false quando nenhum PIN está configurado.
-     */
-    @Test
-    public void testHasConfiguredPinReturnsFalseWhenEmpty() {
-        when(mockPrefs.getString("AppPinHash", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPinSalt", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPin", null)).thenReturn(null);
-        
-        boolean configured = PinSecurityUtils.hasConfiguredPin(mockPrefs);
-        
-        assertFalse("hasConfiguredPin deve retornar false quando vazio", configured);
-    }
-
-    /**
-     * Testa que auto-migração remove plaintext e cria hash.
-     */
-    @Test
-    public void testAutoMigrateRemovesPlaintextAndCreateHash() {
-        String legacyPin = "1234";
-        
-        // Mock: Préfs contém PIN plaintext (legacy)
-        when(mockPrefs.getString("AppPinHash", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPinSalt", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPin", null)).thenReturn(legacyPin);
-        
-        boolean migrated = PinSecurityUtils.verifyAndMigratePin(mockPrefs, legacyPin);
-        
-        assertTrue("Migração do PIN plaintext deve retornar true", migrated);
-        
-        // Verificar que savePin foi chamado (que remove plaintext e cria hash)
-        verify(mockEditor).remove("AppPin");
-        verify(mockEditor, atLeastOnce()).putString(eq("AppPinHash"), anyString());
-    }
-
-    /**
-     * Testa que a migração proativa remove plaintext sem esperar login.
-     */
-    @Test
-    public void testProactiveMigrationRemovesPlaintextWithoutLogin() {
-        when(mockPrefs.getString("AppPinHash", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPinSalt", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPin", null)).thenReturn("1234");
-
-        boolean migrated = PinSecurityUtils.migrateLegacyPinIfNeeded(mockPrefs);
-
-        assertTrue("Migração proativa deve ocorrer quando existir PIN legacy", migrated);
-        verify(mockEditor).remove("AppPin");
-        verify(mockEditor, atLeastOnce()).putString(eq("AppPinHash"), anyString());
-        verify(mockEditor, atLeastOnce()).putString(eq("AppPinSalt"), anyString());
-    }
-
-    /**
-     * Testa que PIN incorreto retorna false.
-     */
     @Test
     public void testIncorrectPinReturnsFalse() {
-        when(mockPrefs.getString("AppPinHash", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPinSalt", null)).thenReturn(null);
-        when(mockPrefs.getString("AppPin", null)).thenReturn(null);
-        
-        boolean isValid = PinSecurityUtils.verifyAndMigratePin(mockPrefs, "wrongPin");
-        
-        assertFalse("PIN sem configuração deve retornar false", isValid);
+        PinSecurityUtils.savePin(prefs, PIN);
+
+        assertFalse(PinSecurityUtils.verifyAndMigratePin(prefs, "654321"));
+    }
+
+    @Test
+    public void testVerifyReturnsFalseWhenNoPinConfigured() {
+        assertFalse(PinSecurityUtils.verifyAndMigratePin(prefs, PIN));
+    }
+
+    @Test
+    public void testHasConfiguredPinDetectsModernHash() {
+        PinSecurityUtils.savePin(prefs, PIN);
+
+        assertTrue(PinSecurityUtils.hasConfiguredPin(prefs));
+    }
+
+    @Test
+    public void testHasConfiguredPinDetectsLegacyPlaintextPin() {
+        prefs.edit().putString("AppPin", PIN).commit();
+
+        assertTrue(PinSecurityUtils.hasConfiguredPin(prefs));
+    }
+
+    @Test
+    public void testHasConfiguredPinReturnsFalseWhenEmpty() {
+        assertFalse(PinSecurityUtils.hasConfiguredPin(prefs));
+    }
+
+    @Test
+    public void testAutoMigrateRemovesPlaintextAndCreateHash() {
+        prefs.edit().putString("AppPin", PIN).commit();
+
+        assertTrue(PinSecurityUtils.verifyAndMigratePin(prefs, PIN));
+        assertFalse(prefs.contains("AppPin"));
+        assertTrue(prefs.contains("AppPinHash"));
+    }
+
+    @Test
+    public void testProactiveMigrationRemovesPlaintextWithoutLogin() {
+        prefs.edit().putString("AppPin", PIN).commit();
+
+        assertTrue(PinSecurityUtils.migrateLegacyPinIfNeeded(prefs));
+        assertFalse(prefs.contains("AppPin"));
+        assertTrue(prefs.contains("AppPinHash"));
+        assertTrue(prefs.contains("AppPinSalt"));
+    }
+
+    @Test
+    public void testLockoutRejectsEvenCorrectPinAndSuccessResetsCount() {
+        PinSecurityUtils.savePin(prefs, PIN);
+        for (int i = 0; i < 4; i++) assertFalse(PinSecurityUtils.verifyPinWithLockout(prefs, "000000"));
+        assertFalse(PinSecurityUtils.isLockedOut(prefs));
+        assertFalse(PinSecurityUtils.verifyPinWithLockout(prefs, "000000"));
+
+        assertTrue(PinSecurityUtils.isLockedOut(prefs));
+        assertFalse(PinSecurityUtils.verifyPinWithLockout(prefs, PIN));
+
+        prefs.edit().putLong(PinSecurityUtils.PREF_LOCKOUT_UNTIL, 0).commit();
+        assertTrue(PinSecurityUtils.verifyPinWithLockout(prefs, PIN));
+        assertEquals(0, prefs.getInt(PinSecurityUtils.PREF_FAILED_ATTEMPTS, 0));
     }
 }

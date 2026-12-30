@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <GridLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:columnCount="3"
@@ -112,8 +113,11 @@
         android:layout_height="0dp"
         android:layout_columnWeight="1"
         android:layout_rowWeight="1"
-        android:icon="@drawable/ic_fingerprint"
-        android:iconTint="@color/accent_cyan"
+        android:contentDescription="@string/biometric_auth_title"
+        app:icon="@drawable/ic_fingerprint"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconTint="@color/accent_cyan"
         android:visibility="invisible" />
 
     <com.google.android.material.button.MaterialButton
@@ -134,7 +138,10 @@
         android:layout_height="0dp"
         android:layout_columnWeight="1"
         android:layout_rowWeight="1"
-        android:icon="@android:drawable/ic_input_delete"
-        android:iconTint="@color/white" />
+        android:contentDescription="@string/delete_digit"
+        app:icon="@drawable/ic_backspace"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconTint="@color/white" />
 
 </GridLayout>

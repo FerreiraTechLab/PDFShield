@@ -153,6 +153,8 @@ public class TextsActivity extends AppCompatActivity {
     }
 
     private void setupDrawer() {
+        TextView versionText = navigationView.getHeaderView(0).findViewById(R.id.app_version_text);
+        versionText.setText(getString(R.string.app_version, getString(R.string.version_name)));
         navigationView.setNavigationItemSelectedListener((MenuItem item) -> {
             int id = item.getItemId();
             drawerLayout.closeDrawer(GravityCompat.START);

@@ -20,7 +20,9 @@ import org.ferreiratechlab.leitordepdfseguro.utils.SessionKeyHolder;
 
 import java.io.File;
 import java.lang.ref.WeakReference;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.crypto.SecretKey;
@@ -35,10 +37,12 @@ public class PdfEncryptionTask {
     public static class EncryptionItem {
         public final File tempFile;
         public final Uri originalUri;
+        public final String displayName;
 
-        public EncryptionItem(File tempFile, Uri originalUri) {
+        public EncryptionItem(File tempFile, Uri originalUri, String displayName) {
             this.tempFile = tempFile;
             this.originalUri = originalUri;
+            this.displayName = displayName;
         }
     }
 
@@ -105,16 +109,18 @@ public class PdfEncryptionTask {
 
     private boolean doInBackground() {
         try {
+            Set<String> namesInBatch = new HashSet<>();
             for (int i = 0; i < itemsToEncrypt.size(); i++) {
                 EncryptionItem item = itemsToEncrypt.get(i);
                 File file = item.tempFile;
-                String displayName = file.getName();
+                // Homônimos do mesmo lote são documentos distintos: o segundo vira "nome (2).pdf"
+                // em vez de oferecer sobrescrever o que acabou de ser importado.
+                String displayName = uniqueNameInBatch(item.displayName, namesInBatch);
 
                 // Verificar se o PDF já existe no banco de dados. O título é criptografado
                 // (Pdf#metadataVersion == 2) ou ainda texto puro (== 1, pré-migração) — não dá
                 // mais para comparar via SQL (IV aleatório nunca bate), então decifra e compara
-                // em memória. Feito uma vez por arquivo do lote (não cacheado antes do loop),
-                // para detectar corretamente dois arquivos de mesmo nome no mesmo lote.
+                // em memória.
                 Pdf existingPdf = findExistingByTitle(displayName);
                 if (existingPdf != null) {
                     // Se já existe, armazenar o nome do arquivo para sobrescrever
@@ -195,14 +201,29 @@ public class PdfEncryptionTask {
         } catch (Exception e) {
             LoggingUtils.logErrorDebug("PdfEncryption", e);
             return false;
+        } finally {
+            // Itens ignorados, cancelados ou com erro também deixariam o PDF em claro no cache.
+            for (EncryptionItem item : itemsToEncrypt) {
+                EncryptionUtils.secureDelete(item.tempFile);
+            }
         }
+    }
+
+    static String uniqueNameInBatch(String name, Set<String> usedNames) {
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        String extension = dot > 0 ? name.substring(dot) : "";
+        String candidate = name;
+        for (int n = 2; !usedNames.add(candidate); n++) {
+            candidate = base + " (" + n + ")" + extension;
+        }
+        return candidate;
     }
 
     /**
      * Procura um PDF já salvo com o mesmo nome de exibição, decifrando o título das linhas já
      * migradas (metadataVersion == 2) para comparar. Linhas metadataVersion == 1 ainda estão em
-     * texto puro (pré-migração). Roda a cada arquivo do lote para pegar duplicatas dentro do
-     * próprio lote sendo importado.
+     * texto puro (pré-migração).
      */
     private Pdf findExistingByTitle(String displayName) {
         for (Pdf candidate : db.pdfDao().getAllSync()) {

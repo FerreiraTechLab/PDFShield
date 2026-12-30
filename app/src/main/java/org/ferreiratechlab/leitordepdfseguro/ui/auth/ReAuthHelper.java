@@ -1,5 +1,6 @@
 package org.ferreiratechlab.leitordepdfseguro.ui.auth;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -18,6 +19,7 @@ import org.ferreiratechlab.leitordepdfseguro.utils.PinSecurityUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executor;
 
 import javax.crypto.Cipher;
@@ -81,6 +83,18 @@ public final class ReAuthHelper {
         showPinVerificationDialog(activity, onAuthenticated);
     }
 
+    /** Avisa que o PIN foi recusado, informando o tempo restante se houver bloqueio. */
+    public static void showPinRejected(Context context, SharedPreferences prefs) {
+        long remainingMs = PinSecurityUtils.getLockoutRemainingMillis(prefs);
+        if (remainingMs > 0) {
+            long seconds = (remainingMs + 999) / 1000;
+            String time = String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60);
+            Toast.makeText(context, context.getString(R.string.pin_locked_out, time), Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(context, R.string.invalid_pin, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private static void showPinVerificationDialog(AppCompatActivity activity, Runnable onSuccess) {
         SharedPreferences prefs = activity.getSharedPreferences("AuthPrefs", AppCompatActivity.MODE_PRIVATE);
         AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.CustomDialogTheme);
@@ -109,11 +123,11 @@ public final class ReAuthHelper {
                         dots[i].setBackgroundResource(i < inputPin.size() ? R.drawable.pin_dot_filled : R.drawable.pin_dot_empty);
                     }
                     if (inputPin.size() == 6) {
-                        if (PinSecurityUtils.verifyAndMigratePin(prefs, String.join("", inputPin))) {
+                        if (PinSecurityUtils.verifyPinWithLockout(prefs, String.join("", inputPin))) {
                             dialog.dismiss();
                             onSuccess.run();
                         } else {
-                            Toast.makeText(activity, R.string.invalid_pin, Toast.LENGTH_SHORT).show();
+                            showPinRejected(activity, prefs);
                             inputPin.clear();
                             for (int i = 0; i < 6; i++) {
                                 dots[i].setBackgroundResource(R.drawable.pin_dot_empty);
