@@ -1,10 +1,6 @@
 package org.ferreiratechlab.leitordepdfseguro.ui.texts;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.WindowManager;
@@ -22,6 +18,7 @@ import org.ferreiratechlab.leitordepdfseguro.data.db.AppDatabase;
 import org.ferreiratechlab.leitordepdfseguro.data.model.SavedText;
 import org.ferreiratechlab.leitordepdfseguro.ui.auth.ReAuthHelper;
 import org.ferreiratechlab.leitordepdfseguro.utils.AppExecutors;
+import org.ferreiratechlab.leitordepdfseguro.utils.ClipboardCleaner;
 import org.ferreiratechlab.leitordepdfseguro.utils.LoggingUtils;
 
 import java.util.concurrent.Executor;
@@ -29,13 +26,11 @@ import java.util.concurrent.Executor;
 public class TextNoteActivity extends AppCompatActivity {
 
     public static final String EXTRA_NOTE_ID = "extra_note_id";
-    private static final long CLIPBOARD_CLEAR_DELAY_MS = 45_000L;
 
     private EditText noteEditText;
     private TextsViewModel viewModel;
     private int noteId = -1;
     private Executor executor;
-    private final Handler clipboardClearHandler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -126,29 +121,7 @@ public class TextNoteActivity extends AppCompatActivity {
         String content = noteEditText.getText().toString();
         if (content.isEmpty()) return;
 
-        ClipboardManager clipboardManager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        clipboardManager.setPrimaryClip(ClipData.newPlainText("", content));
+        ClipboardCleaner.copySensitive(this, content);
         Toast.makeText(this, R.string.text_copied, Toast.LENGTH_SHORT).show();
-        scheduleClipboardClear(content);
-    }
-
-    private void scheduleClipboardClear(String copiedContent) {
-        clipboardClearHandler.removeCallbacksAndMessages(null);
-        clipboardClearHandler.postDelayed(() -> {
-            ClipboardManager clipboardManager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            ClipData currentClip = clipboardManager.getPrimaryClip();
-            if (currentClip != null && currentClip.getItemCount() > 0) {
-                CharSequence currentText = currentClip.getItemAt(0).getText();
-                if (currentText != null && currentText.toString().equals(copiedContent)) {
-                    clipboardManager.setPrimaryClip(ClipData.newPlainText("", ""));
-                }
-            }
-        }, CLIPBOARD_CLEAR_DELAY_MS);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        clipboardClearHandler.removeCallbacksAndMessages(null);
     }
 }

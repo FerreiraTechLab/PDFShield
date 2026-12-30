@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes do PDF Shield serão documentadas neste arquivo.
 
+## [1.6.3] - 2026-12-30
+
+### Segurança
+- O texto copiado da Área Salva agora é apagado da área de transferência cerca de 45 segundos depois, mesmo com o app fechado. Antes, sair da tela cancelava a limpeza.
+- No Android 13 ou superior, o conteúdo copiado não aparece na prévia de cópia do sistema.
+
+### Observações
+- No Android 10 ou superior, se você sair do app e copiar outra coisa antes da limpeza, esse outro texto também é apagado.
+
 ## [1.6.2] - 2026-12-30
 
 ### Melhorias
@@ -38,6 +47,40 @@ Todas as mudanças relevantes do PDF Shield serão documentadas neste arquivo.
 
 ### Observações
 - Instale por cima da versão atual, sem desinstalar. Desinstalar o app apaga os PDFs e as notas guardados nele.
+
+## [1.6.0] - 2026-07-25
+
+### Destaques
+- Nova Área Salva, para guardar notas, links e outros textos com criptografia.
+- Nova tela inicial, com acesso aos PDFs e à Área Salva e a quantidade de itens em cada um.
+- A chave que protege os arquivos agora depende do PIN ou da biometria.
+
+### Área Salva
+- Notas simples e notas longas, com editor em tela cheia.
+- Busca, cópia, edição e exclusão de textos.
+- Importação e exportação em arquivo .txt. O arquivo exportado não é criptografado, e o app avisa antes de gerá-lo.
+- Opção de salvar um texto que esteja na área de transferência.
+- PIN ou biometria exigidos para abrir o editor, salvar notas longas, excluir e exportar.
+- A área de transferência é limpa 45 segundos após copiar um texto, se a tela continuar aberta.
+
+### Segurança
+- Os PDFs passam a usar uma chave liberada somente após o login. Os arquivos de versões anteriores são convertidos automaticamente.
+- Os nomes dos PDFs são criptografados no banco de dados, e os arquivos no armazenamento recebem nomes aleatórios.
+- Bloqueio temporário após 5 PINs incorretos na tela de login, com espera maior a cada novo erro.
+- O backup não deixa mais cópias sem criptografia na pasta Documentos: os PDFs são entregues pela tela de compartilhamento do Android.
+- Corrigidas as regras que excluem o banco de dados do backup automático do Android.
+- Os campos de busca pedem ao teclado que não aprenda com o que é digitado.
+
+### Interface
+- Busca na lista de PDFs.
+- Menu em cada PDF para fazer backup ou remover.
+- Opção "Sair do Aplicativo" no menu lateral.
+- Melhorias no tema escuro e na leitura dos menus.
+
+### Desempenho e manutenção
+- Criptografia e descriptografia com buffers maiores, incluídas desde a 1.5.3.
+- Tarefas em segundo plano reescritas para substituir o AsyncTask.
+- Remoção de código sem uso.
 
 ## [1.5] - Estavel
 

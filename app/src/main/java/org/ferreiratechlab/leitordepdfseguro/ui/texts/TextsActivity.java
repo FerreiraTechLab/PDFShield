@@ -5,8 +5,6 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Menu;
@@ -39,6 +37,7 @@ import org.ferreiratechlab.leitordepdfseguro.data.model.SavedText;
 import org.ferreiratechlab.leitordepdfseguro.ui.auth.ReAuthHelper;
 import org.ferreiratechlab.leitordepdfseguro.ui.main.MainActivity;
 import org.ferreiratechlab.leitordepdfseguro.utils.AppExecutors;
+import org.ferreiratechlab.leitordepdfseguro.utils.ClipboardCleaner;
 import org.ferreiratechlab.leitordepdfseguro.utils.EncryptionUtils;
 import org.ferreiratechlab.leitordepdfseguro.utils.LoggingUtils;
 
@@ -65,9 +64,6 @@ public class TextsActivity extends AppCompatActivity {
      */
     private static final String ENTRY_TERMINATOR = "***/**/***";
 
-    /** Tempo até limpar sozinho o clipboard depois de copiar um item salvo. */
-    private static final long CLIPBOARD_CLEAR_DELAY_MS = 45_000L;
-
     /** Só rejeita quebra de linha quando o conteúdo parece um link — notas comuns podem ter. */
     private static boolean hasUnsupportedLineBreak(String candidate) {
         return candidate.contains("\n") && TextsViewModel.isLink(candidate);
@@ -83,8 +79,6 @@ public class TextsActivity extends AppCompatActivity {
 
     private AppDatabase db;
     private TextsViewModel textsViewModel;
-
-    private final Handler clipboardClearHandler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -271,34 +265,8 @@ public class TextsActivity extends AppCompatActivity {
     }
 
     private void copyToClipboard(TextsAdapter.TextEntry entry) {
-        ClipboardManager clipboardManager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        clipboardManager.setPrimaryClip(ClipData.newPlainText("", entry.content));
+        ClipboardCleaner.copySensitive(this, entry.content);
         Toast.makeText(this, R.string.text_copied, Toast.LENGTH_SHORT).show();
-        scheduleClipboardClear(entry.content);
-    }
-
-    /**
-     * Limpa o clipboard sozinho um tempo depois de copiar, pra um conteúdo sensível não ficar
-     * disponível pra qualquer app indefinidamente. Só limpa se o clipboard ainda tiver
-     * exatamente o que copiamos — se o usuário copiou outra coisa nesse meio tempo, não mexe.
-     */
-    private void scheduleClipboardClear(String copiedContent) {
-        clipboardClearHandler.postDelayed(() -> {
-            ClipboardManager clipboardManager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            ClipData currentClip = clipboardManager.getPrimaryClip();
-            if (currentClip != null && currentClip.getItemCount() > 0) {
-                CharSequence currentText = currentClip.getItemAt(0).getText();
-                if (currentText != null && currentText.toString().equals(copiedContent)) {
-                    clipboardManager.setPrimaryClip(ClipData.newPlainText("", ""));
-                }
-            }
-        }, CLIPBOARD_CLEAR_DELAY_MS);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        clipboardClearHandler.removeCallbacksAndMessages(null);
     }
 
     private void confirmDeleteText(TextsAdapter.TextEntry entry) {
@@ -401,10 +369,7 @@ public class TextsActivity extends AppCompatActivity {
     }
 
     private void clearClipboard() {
-        runOnUiThread(() -> {
-            ClipboardManager clipboardManager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            clipboardManager.setPrimaryClip(ClipData.newPlainText("", ""));
-        });
+        runOnUiThread(() -> ClipboardCleaner.clearNow(this));
     }
 
     private void openImportPicker() {
