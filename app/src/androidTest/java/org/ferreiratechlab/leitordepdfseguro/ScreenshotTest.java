@@ -9,6 +9,7 @@ import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import org.ferreiratechlab.leitordepdfseguro.data.model.Pdf;
@@ -112,6 +113,14 @@ public class ScreenshotTest extends AppTestBase {
         open(TextNoteActivity.class);
         waitFor("note_edit_text");
         capture("10-nota-longa");
+
+        File duplicate = new File(context.getCacheDir(), "Contrato de aluguel.pdf");
+        writePdf(duplicate, "Contrato de aluguel");
+        open(MainActivity.class);
+        startImport(FileProvider.getUriForFile(context, context.getPackageName() + ".provider", duplicate));
+        waitFor(context.getString(R.string.duplicate_rename));
+        capture("11-nome-repetido");
+        tap(context.getString(R.string.duplicate_skip));
         open(HomeActivity.class);
     }
 

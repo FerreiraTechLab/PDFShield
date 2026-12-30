@@ -51,8 +51,11 @@
     <string name="delete_all_msg">Are you sure you want to delete ALL encrypted PDFs? This action will overwrite files with zeros and they will be IMPOSSIBLE to recover.</string>
     <string name="auth_required_action">Authentication required to perform this action</string>
     <string name="existing_file_title">Existing File</string>
-    <string name="overwrite_msg">The file \'%s\' already exists. Do you want to overwrite it?</string>
-    <string name="overwrite">Overwrite</string>
+    <string name="duplicate_msg">A PDF named \'%1$s\' is already in the vault.\n\n• Rename: keeps both, and the new one becomes \'%2$s\'.\n• Replace: deletes the one in the vault and stores the new one.\n• Skip: does not import this file. The original stays where it is.</string>
+    <string name="duplicate_rename">Rename</string>
+    <string name="duplicate_replace">Replace</string>
+    <string name="duplicate_skip">Skip</string>
+    <string name="no_pdf_imported">No PDF was imported</string>
     <string name="file_not_found">File not found: %s</string>
     <string name="wrong_password">Incorrect password</string>
     <string name="about_msg">This secure PDF reader app was created to provide greater security when viewing your PDF documents. With advanced encryption features and the ability to store files in hidden directories, we seek to guarantee your privacy.</string>

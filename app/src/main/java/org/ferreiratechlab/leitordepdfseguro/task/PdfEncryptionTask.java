@@ -46,6 +46,9 @@ public class PdfEncryptionTask {
         }
     }
 
+    /** O que fazer com um PDF cujo nome já existe no cofre. */
+    private enum DuplicateChoice { REPLACE, RENAME, SKIP }
+
     private final Context appContext;
     private final WeakReference<MainActivity> activityRef;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -53,9 +56,11 @@ public class PdfEncryptionTask {
     private final AppDatabase db;
     private ProgressDialog progressDialog;
     private final Object dialogLock = new Object();
-    private Boolean overwriteAnswer = null;
+    private DuplicateChoice duplicateChoice = null;
     private volatile boolean lifecycleCancelled = false;
-    private String fileToOverwrite;
+    private String duplicateName;
+    private String suggestedName;
+    private int importedCount = 0;
 
     public PdfEncryptionTask(MainActivity activity, List<EncryptionItem> itemsToEncrypt, AppDatabase db) {
         this.appContext = activity.getApplicationContext();
@@ -109,26 +114,24 @@ public class PdfEncryptionTask {
 
     private boolean doInBackground() {
         try {
-            Set<String> namesInBatch = new HashSet<>();
             for (int i = 0; i < itemsToEncrypt.size(); i++) {
                 EncryptionItem item = itemsToEncrypt.get(i);
                 File file = item.tempFile;
-                // Homônimos do mesmo lote são documentos distintos: o segundo vira "nome (2).pdf"
-                // em vez de oferecer sobrescrever o que acabou de ser importado.
-                String displayName = uniqueNameInBatch(item.displayName, namesInBatch);
+                String displayName = item.displayName;
 
                 // Verificar se o PDF já existe no banco de dados. O título é criptografado
                 // (Pdf#metadataVersion == 2) ou ainda texto puro (== 1, pré-migração) — não dá
                 // mais para comparar via SQL (IV aleatório nunca bate), então decifra e compara
-                // em memória.
+                // em memória. Consultado a cada arquivo, então também encontra homônimos
+                // importados há pouco neste mesmo lote.
                 Pdf existingPdf = findExistingByTitle(displayName);
                 if (existingPdf != null) {
-                    // Se já existe, armazenar o nome do arquivo para sobrescrever
-                    fileToOverwrite = displayName;
-                    overwriteAnswer = null;
-                    postProgress(-1); // Informar que precisamos exibir o diálogo de sobrescrever
+                    duplicateName = displayName;
+                    suggestedName = nextFreeName(displayName);
+                    duplicateChoice = null;
+                    postProgress(-1); // Informar que precisamos perguntar o que fazer
                     synchronized (dialogLock) {
-                        while (overwriteAnswer == null && !lifecycleCancelled) {
+                        while (duplicateChoice == null && !lifecycleCancelled) {
                             try {
                                 dialogLock.wait(); // Aguardar até que o usuário responda ao diálogo
                             } catch (InterruptedException e) {
@@ -142,8 +145,12 @@ public class PdfEncryptionTask {
                         // Activity foi destruída enquanto aguardávamos resposta: abortar a tarefa inteira.
                         return false;
                     }
-                    if (!Boolean.TRUE.equals(overwriteAnswer)) {
-                        continue; // Ignorar este arquivo e continuar com o próximo
+                    if (duplicateChoice == DuplicateChoice.SKIP) {
+                        continue; // Não importa nem apaga o original; segue para o próximo
+                    }
+                    if (duplicateChoice == DuplicateChoice.RENAME) {
+                        displayName = suggestedName;
+                        existingPdf = null;
                     }
                 }
 
@@ -179,6 +186,7 @@ public class PdfEncryptionTask {
                     pdf.metadataVersion = 2;
                     db.pdfDao().insertAll(pdf);
                 }
+                importedCount++;
                 LoggingUtils.logPdfEncryptionCompleted(displayName);
 
                 // Apagar o arquivo original e o temporário de forma segura
@@ -209,38 +217,45 @@ public class PdfEncryptionTask {
         }
     }
 
-    static String uniqueNameInBatch(String name, Set<String> usedNames) {
+    /** Primeiro nome livre no cofre no formato "nome (2).pdf", "nome (3).pdf"... */
+    private String nextFreeName(String name) {
+        Set<String> usedNames = new HashSet<>();
+        for (Pdf pdf : db.pdfDao().getAllSync()) {
+            usedNames.add(plainTitle(pdf));
+        }
         int dot = name.lastIndexOf('.');
         String base = dot > 0 ? name.substring(0, dot) : name;
         String extension = dot > 0 ? name.substring(dot) : "";
-        String candidate = name;
-        for (int n = 2; !usedNames.add(candidate); n++) {
-            candidate = base + " (" + n + ")" + extension;
+        int n = 2;
+        while (usedNames.contains(base + " (" + n + ")" + extension)) {
+            n++;
         }
-        return candidate;
+        return base + " (" + n + ")" + extension;
     }
 
-    /**
-     * Procura um PDF já salvo com o mesmo nome de exibição, decifrando o título das linhas já
-     * migradas (metadataVersion == 2) para comparar. Linhas metadataVersion == 1 ainda estão em
-     * texto puro (pré-migração).
-     */
     private Pdf findExistingByTitle(String displayName) {
         for (Pdf candidate : db.pdfDao().getAllSync()) {
-            String decryptedTitle = candidate.title;
-            if (candidate.metadataVersion == 2) {
-                try {
-                    decryptedTitle = EncryptionUtils.decryptString(SessionKeyHolder.require(), candidate.title);
-                } catch (Exception e) {
-                    LoggingUtils.logErrorDebug("PdfEncryption", e);
-                    continue;
-                }
-            }
-            if (displayName.equals(decryptedTitle)) {
+            if (displayName.equals(plainTitle(candidate))) {
                 return candidate;
             }
         }
         return null;
+    }
+
+    /**
+     * Nome de exibição de uma linha do banco, ou null se não der para decifrar. Linhas
+     * metadataVersion == 1 ainda estão em texto puro (pré-migração).
+     */
+    private static String plainTitle(Pdf pdf) {
+        if (pdf.metadataVersion != 2) {
+            return pdf.title;
+        }
+        try {
+            return EncryptionUtils.decryptString(SessionKeyHolder.require(), pdf.title);
+        } catch (Exception e) {
+            LoggingUtils.logErrorDebug("PdfEncryption", e);
+            return null;
+        }
     }
 
     private void postProgress(int value) {
@@ -255,30 +270,29 @@ public class PdfEncryptionTask {
             return;
         }
         if (value == -1) {
-            showOverwriteDialog(activity, fileToOverwrite);
+            showDuplicateDialog(activity);
         } else if (progressDialog != null) {
             progressDialog.setProgress(value);
         }
     }
 
-    private void showOverwriteDialog(MainActivity activity, String fileName) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.CustomDialogTheme);
-        builder.setTitle(R.string.existing_file_title);
-        builder.setMessage(activity.getString(R.string.overwrite_msg, fileName));
-        builder.setPositiveButton(R.string.overwrite, (dialog, which) -> {
-            synchronized (dialogLock) {
-                overwriteAnswer = true;
-                dialogLock.notifyAll(); // Notificar o doInBackground que o usuário concordou
-            }
-        });
-        builder.setNegativeButton(R.string.cancel, (dialog, which) -> {
-            synchronized (dialogLock) {
-                overwriteAnswer = false;
-                dialogLock.notifyAll(); // Notificar o doInBackground que o usuário cancelou
-            }
-        });
-        builder.setCancelable(false);
-        builder.show();
+    private void showDuplicateDialog(MainActivity activity) {
+        new AlertDialog.Builder(activity, R.style.CustomDialogTheme)
+                .setTitle(R.string.existing_file_title)
+                .setMessage(activity.getString(R.string.duplicate_msg, duplicateName, suggestedName))
+                .setPositiveButton(R.string.duplicate_rename, (dialog, which) -> answerDuplicate(DuplicateChoice.RENAME))
+                .setNegativeButton(R.string.duplicate_replace, (dialog, which) -> answerDuplicate(DuplicateChoice.REPLACE))
+                .setNeutralButton(R.string.duplicate_skip, (dialog, which) -> answerDuplicate(DuplicateChoice.SKIP))
+                .setCancelable(false)
+                .show();
+    }
+
+    /** Libera o doInBackground, que está aguardando a resposta do usuário. */
+    private void answerDuplicate(DuplicateChoice choice) {
+        synchronized (dialogLock) {
+            duplicateChoice = choice;
+            dialogLock.notifyAll();
+        }
     }
 
     private void onPostExecute(boolean result) {
@@ -289,7 +303,9 @@ public class PdfEncryptionTask {
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
         }
-        if (result) {
+        if (result && importedCount == 0) {
+            Toast.makeText(activity, R.string.no_pdf_imported, Toast.LENGTH_SHORT).show();
+        } else if (result) {
             Toast.makeText(activity, R.string.pdf_encrypted_success, Toast.LENGTH_SHORT).show();
         } else {
             Toast.makeText(activity, R.string.pdf_encryption_error, Toast.LENGTH_SHORT).show();

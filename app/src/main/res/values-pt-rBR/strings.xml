@@ -51,8 +51,11 @@
     <string name="delete_all_msg">Tem certeza que deseja excluir TODOS os PDFs criptografados? Esta ação irá sobrescrever os arquivos com zeros e eles serão IMPOSSÍVEIS de recuperar.</string>
     <string name="auth_required_action">Autenticação necessária para realizar esta ação</string>
     <string name="existing_file_title">Arquivo Existente</string>
-    <string name="overwrite_msg">O arquivo \'%s\' já existe. Deseja sobrescrevê-lo?</string>
-    <string name="overwrite">Sobrescrever</string>
+    <string name="duplicate_msg">Já existe um PDF chamado \'%1$s\' no cofre.\n\n• Renomear: guarda os dois, e o novo vira \'%2$s\'.\n• Substituir: apaga o que está no cofre e guarda o novo.\n• Pular: não importa este arquivo. O original continua onde está.</string>
+    <string name="duplicate_rename">Renomear</string>
+    <string name="duplicate_replace">Substituir</string>
+    <string name="duplicate_skip">Pular</string>
+    <string name="no_pdf_imported">Nenhum PDF foi importado</string>
     <string name="file_not_found">Arquivo não encontrado: %s</string>
     <string name="wrong_password">Senha incorreta</string>
     <string name="about_msg">Este aplicativo de leitura de PDF seguro foi criado para proporcionar uma maior segurança ao visualizar seus documentos em formato PDF. Com recursos avançados de criptografia e a possibilidade de armazenar arquivos em diretórios ocultos, buscamos garantir a sua privacidade.</string>

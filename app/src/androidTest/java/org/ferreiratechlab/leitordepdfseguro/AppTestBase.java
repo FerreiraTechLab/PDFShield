@@ -1,12 +1,16 @@
 package org.ferreiratechlab.leitordepdfseguro;
 
+import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Paint;
 import android.graphics.pdf.PdfDocument;
+import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -20,6 +24,7 @@ import org.junit.Before;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 
@@ -81,20 +86,21 @@ public abstract class AppTestBase {
         }
     }
 
-    private AccessibilityNodeInfo find(String idOrText) {
+    private List<AccessibilityNodeInfo> findVisible(String idOrText) {
+        List<AccessibilityNodeInfo> visible = new ArrayList<>();
         AccessibilityNodeInfo root = ui.getRootInActiveWindow();
-        if (root == null) return null;
+        if (root == null) return visible;
         List<AccessibilityNodeInfo> nodes =
                 root.findAccessibilityNodeInfosByViewId(context.getPackageName() + ":id/" + idOrText);
         if (nodes.isEmpty()) nodes = root.findAccessibilityNodeInfosByText(idOrText);
         for (AccessibilityNodeInfo node : nodes) {
-            if (node.isVisibleToUser()) return node;
+            if (node.isVisibleToUser()) visible.add(node);
         }
-        return null;
+        return visible;
     }
 
     protected boolean isShown(String idOrText) {
-        return find(idOrText) != null;
+        return !findVisible(idOrText).isEmpty();
     }
 
     protected void waitFor(String idOrText) throws Exception {
@@ -104,10 +110,33 @@ public abstract class AppTestBase {
     /** Toca no elemento com este id de view ou, se não houver, com este texto. */
     protected void tap(String idOrText) throws Exception {
         waitUntil("tocando em " + idOrText, () -> {
-            AccessibilityNodeInfo node = find(idOrText);
-            while (node != null && !node.isClickable()) node = node.getParent();
-            return node != null && node.isEnabled() && node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            // O mesmo texto pode aparecer antes num rótulo não clicável (ex.: mensagem do diálogo).
+            for (AccessibilityNodeInfo node : findVisible(idOrText)) {
+                while (node != null && !node.isClickable()) node = node.getParent();
+                if (node != null && node.isEnabled()
+                        && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+            }
+            return false;
         });
+    }
+
+    /** Toca em Adicionar respondendo ao seletor de arquivos do sistema com estes PDFs. */
+    protected void startImport(Uri... pdfs) throws Exception {
+        ClipData clip = ClipData.newRawUri("", pdfs[0]);
+        for (int i = 1; i < pdfs.length; i++) clip.addItem(new ClipData.Item(pdfs[i]));
+        Intent picked = new Intent();
+        picked.setClipData(clip);
+        IntentFilter picker = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.addDataType("application/pdf");
+        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(
+                picker, new Instrumentation.ActivityResult(Activity.RESULT_OK, picked), true);
+        try {
+            tap("add_pdf_fab");
+            waitUntil("abrir o seletor", () -> monitor.getHits() > 0);
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
     }
 
     protected void typePin(String pin) throws Exception {

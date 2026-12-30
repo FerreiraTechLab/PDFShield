@@ -30,8 +30,8 @@ android {
         applicationId "org.ferreiratechlab.leitordepdfseguro"
         minSdk 23
         targetSdk 33
-        versionCode 12
-        versionName "1.6.1"
+        versionCode 13
+        versionName "1.6.2"
         // Exibida no menu lateral; acompanha o versionName automaticamente.
         resValue "string", "version_name", versionName
 

@@ -1,10 +1,5 @@
 package org.ferreiratechlab.leitordepdfseguro.flows;
 
-import android.app.Activity;
-import android.app.Instrumentation;
-import android.content.ClipData;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 
@@ -39,40 +34,35 @@ import static org.junit.Assert.*;
 public class VaultRegressionTest extends AppTestBase {
 
     @Test
-    public void importingTwoPdfsWithSameNameKeepsBoth() throws Exception {
-        logIn();
-        Uri first = sourceFile("pasta1", "conteudo A");
-        Uri second = sourceFile("pasta2", "conteudo B");
-        ClipData clip = ClipData.newRawUri("", first);
-        clip.addItem(new ClipData.Item(second));
-        Intent picked = new Intent();
-        picked.setClipData(clip);
-        picked.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    public void duplicateNameRenameKeepsBoth() throws Exception {
+        importTwoWithSameName(R.string.duplicate_rename);
+        waitUntil("importar os dois PDFs", () -> vaultContents().size() == 2);
+        assertEquals("conteudo A", vaultContents().get("recibo.pdf"));
+        assertEquals("conteudo B", vaultContents().get("recibo (2).pdf"));
+        assertNoPlaintextLeftInCache();
 
-        IntentFilter picker = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
-        picker.addCategory(Intent.CATEGORY_OPENABLE);
-        picker.addDataType("application/pdf");
-        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(
-                picker, new Instrumentation.ActivityResult(Activity.RESULT_OK, picked), true);
-        try {
-            open(MainActivity.class);
-            tap("add_pdf_fab");
-            waitUntil("importar os dois PDFs", () -> db.pdfDao().getAllSync().size() == 2);
-        } finally {
-            instrumentation.removeMonitor(monitor);
-        }
+        // Já no cofre, em outra importação: pula o "(2)" que está em uso.
+        startImport(sourceFile("pasta3", "conteudo C"));
+        tap(context.getString(R.string.duplicate_rename));
+        waitUntil("importar o terceiro PDF", () -> vaultContents().size() == 3);
+        assertEquals("conteudo C", vaultContents().get("recibo (3).pdf"));
+    }
 
-        Map<String, String> vault = new HashMap<>();
-        for (Pdf pdf : db.pdfDao().getAllSync()) {
-            vault.put(EncryptionUtils.decryptString(SessionKeyHolder.require(), pdf.title), decrypt(pdf));
-            assertNull(pdf.getFilename());
-        }
-        assertEquals("conteudo A", vault.get("recibo.pdf"));
-        assertEquals("conteudo B", vault.get("recibo (2).pdf"));
-        waitUntil("apagar os temporários em claro", () -> {
-            File[] leftovers = context.getCacheDir().listFiles((dir, name) -> name.startsWith("import_"));
-            return leftovers != null && leftovers.length == 0;
-        });
+    @Test
+    public void duplicateNameReplaceKeepsOnlyTheNewOne() throws Exception {
+        importTwoWithSameName(R.string.duplicate_replace);
+        waitUntil("substituir", () -> "conteudo B".equals(vaultContents().get("recibo.pdf")));
+        assertEquals(1, vaultContents().size());
+        assertNoPlaintextLeftInCache();
+    }
+
+    @Test
+    public void duplicateNameSkipLeavesVaultAndOriginalUntouched() throws Exception {
+        importTwoWithSameName(R.string.duplicate_skip);
+        assertNoPlaintextLeftInCache();
+        assertEquals(1, vaultContents().size());
+        assertEquals("conteudo A", vaultContents().get("recibo.pdf"));
+        assertEquals("conteudo B", read(new File(context.getFilesDir(), "pasta2/recibo.pdf")));
     }
 
     @Test
@@ -153,6 +143,30 @@ public class VaultRegressionTest extends AppTestBase {
         }
     }
 
+    private void importTwoWithSameName(int choice) throws Exception {
+        logIn();
+        open(MainActivity.class);
+        startImport(sourceFile("pasta1", "conteudo A"), sourceFile("pasta2", "conteudo B"));
+        tap(context.getString(choice));
+    }
+
+    /** Conteúdo decifrado de cada PDF do cofre, por nome de exibição. */
+    private Map<String, String> vaultContents() throws Exception {
+        Map<String, String> contents = new HashMap<>();
+        for (Pdf pdf : db.pdfDao().getAllSync()) {
+            assertNull(pdf.getFilename());
+            contents.put(EncryptionUtils.decryptString(SessionKeyHolder.require(), pdf.title), decrypt(pdf));
+        }
+        return contents;
+    }
+
+    private void assertNoPlaintextLeftInCache() throws Exception {
+        waitUntil("apagar os temporários em claro", () -> {
+            File[] leftovers = context.getCacheDir().listFiles((dir, name) -> name.startsWith("import_"));
+            return leftovers != null && leftovers.length == 0;
+        });
+    }
+
     private void openDeleteAllFromDrawer() throws Exception {
         tap(context.getString(R.string.navigation_drawer_open));
         tap(context.getString(R.string.nav_delete_all));
@@ -187,7 +201,11 @@ public class VaultRegressionTest extends AppTestBase {
     private String decrypt(Pdf pdf) throws Exception {
         File out = new File(context.getCacheDir(), "decrypted-test");
         EncryptionUtils.decryptFileWithKey(SessionKeyHolder.require(), new File(pdf.uri), out);
-        return new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8);
+        return read(out);
+    }
+
+    private static String read(File file) throws Exception {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     private static void write(File file, String content) throws Exception {
